@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CubeTimer | Speedcubing Timer & Leaderboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono for precision timer -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cube: {
+              red: '#EF4444',
+              blue: '#3B82F6',
+              green: '#22C55E',
+              orange: '#F97316',
+              yellow: '#EAB308',
+              white: '#F8FAFC',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom subtle animations & scrollbars */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.35);
+      }
+      50% {
+        box-shadow: 0 0 24px 4px rgba(59, 130, 246, 0.25);
+      }
+    }
+
+    @keyframes spinCube {
+      0% { transform: rotate(0deg) scale(0.95); }
+      50% { transform: rotate(180deg) scale(1.05); }
+      100% { transform: rotate(360deg) scale(0.95); }
+    }
+
+    .view-animate {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .btn-glow {
+      animation: pulseGlow 3s infinite;
+    }
+
+    .scramble-spin {
+      animation: spinCube 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Tabular numbers to prevent horizontal jitter during live timer */
+    .tabular-nums-strict {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0B0F19] dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-blue-500 selection:text-white">
+
+  <!-- ===================================================================== -->
+  <!-- 1. HEADER & NAVIGATION                                                -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-[#0B0F19]/85 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Logo / Brand -->
+      <button id="nav-logo" type="button" class="flex items-center gap-2.5 group focus:outline-none rounded-xl p-1">
+        <!-- Custom 3x3 Rubik's Cube SVG Icon -->
+        <div class="w-9 h-9 rounded-xl bg-slate-900 dark:bg-slate-800 p-1.5 shadow-sm border border-slate-700/60 group-hover:scale-105 transition-transform">
+          <svg viewBox="0 0 36 36" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="9.5" height="9.5" rx="2" fill="#EF4444"/>
+            <rect x="13.25" y="2" width="9.5" height="9.5" rx="2" fill="#3B82F6"/>
+            <rect x="24.5" y="2" width="9.5" height="9.5" rx="2" fill="#EAB308"/>
+            <rect x="2" y="13.25" width="9.5" height="9.5" rx="2" fill="#22C55E"/>
+            <rect x="13.25" y="13.25" width="9.5" height="9.5" rx="2" fill="#F8FAFC"/>
+            <rect x="24.5" y="13.25" width="9.5" height="9.5" rx="2" fill="#F97316"/>
+            <rect x="2" y="24.5" width="9.5" height="9.5" rx="2" fill="#3B82F6"/>
+            <rect x="13.25" y="24.5" width="9.5" height="9.5" rx="2" fill="#EF4444"/>
+            <rect x="24.5" y="24.5" width="9.5" height="9.5" rx="2" fill="#22C55E"/>
+          </svg>
+        </div>
+        <span class="font-extrabold text-xl tracking-tight">
+          Cube<span class="text-blue-500">Timer</span>
+        </span>
+      </button>
+
+      <!-- Navigation Links -->
+      <nav class="flex items-center gap-1 sm:gap-2">
+        <button id="nav-home" type="button" class="px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors">
+          Home
+        </button>
+        <button id="nav-leaderboard" type="button" class="px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors">
+          Leaderboard
+        </button>
+        <button id="nav-about" type="button" class="px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors">
+          About
+        </button>
+
+        <!-- Settings Trigger Button -->
+        <button id="nav-settings" type="button" aria-label="Settings" title="Settings"
+          class="ml-1 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700/70 transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT CONTAINER                                                -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+
+    <!-- =================================================================== -->
+    <!-- VIEW 1: HOMEPAGE (WELCOME + START MENU + LEADERBOARD)               -->
+    <!-- =================================================================== -->
+    <section id="view-home" class="view-animate space-y-12">
+
+      <!-- B. Welcome Section & C. Start Menu -->
+      <div class="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-8 sm:p-12 text-center shadow-xl shadow-slate-200/40 dark:shadow-none">
+        <!-- Decorative Rubik's Color Accent Bar -->
+        <div class="absolute top-0 inset-x-0 h-1.5 flex">
+          <div class="flex-1 bg-cube-red"></div>
+          <div class="flex-1 bg-cube-blue"></div>
+          <div class="flex-1 bg-cube-green"></div>
+          <div class="flex-1 bg-cube-orange"></div>
+          <div class="flex-1 bg-cube-yellow"></div>
+          <div class="flex-1 bg-slate-200 dark:bg-white"></div>
+        </div>
+
+        <div class="max-w-2xl mx-auto space-y-5">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+            <span class="w-2 h-2 rounded-full bg-cube-green animate-pulse"></span>
+            3x3 Official WCA-Style 3-Round Challenge
+          </div>
+
+          <h1 class="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-slate-900 dark:text-white">
+            Ready to Solve?
+          </h1>
+
+          <p class="text-base sm:text-lg text-slate-600 dark:text-slate-400 font-medium">
+            Practice your speed. Beat your record. Become faster.
+          </p>
+
+          <!-- Prominent START SOLVING Button -->
+          <div class="pt-3">
+            <button id="btn-start-solving" type="button"
+              class="btn-glow inline-flex items-center justify-center gap-3 px-8 sm:px-10 py-4 sm:py-5 rounded-2xl text-lg sm:text-xl font-extrabold tracking-wide text-white bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.98] shadow-lg shadow-blue-600/30 transition-all cursor-pointer">
+              <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z"/>
+              </svg>
+              START SOLVING
+            </button>
+          </div>
+
+          <p class="text-xs text-slate-500 dark:text-slate-500 pt-1">
+            3 rounds • Unique scrambles per round • Millisecond precision
+          </p>
+        </div>
+      </div>
+
+      <!-- D & E. Leaderboard Management & Table Section -->
+      <div id="leaderboard-section" class="space-y-5 scroll-mt-24">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2.5">
+              <span class="inline-block w-3 h-7 rounded-md bg-cube-orange"></span>
+              Leaderboard
+            </h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Ranked by lowest 3-round average time. All records saved locally.
+            </p>
+          </div>
+
+          <!-- Leaderboard Controls: Search + ADD PLAYER -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <!-- Search Player Input -->
+            <div class="relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/>
+              </svg>
+              <input id="input-search-player" type="text" placeholder="Search player..."
+                class="w-full sm:w-60 pl-10 pr-4 py-2.5 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all" />
+            </div>
+
+            <!-- ADD PLAYER Button -->
+            <button id="btn-open-add-player" type="button"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] shadow-sm transition-all cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+              </svg>
+              ADD PLAYER
+            </button>
+          </div>
+        </div>
+
+        <!-- Leaderboard Table Card -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-lg shadow-slate-200/30 dark:shadow-none">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th class="py-3.5 px-4 w-20">Rank</th>
+                  <th class="py-3.5 px-4">Player Name</th>
+                  <th class="py-3.5 px-4">Average Time</th>
+                  <th class="py-3.5 px-4">Round 1</th>
+                  <th class="py-3.5 px-4">Round 2</th>
+                  <th class="py-3.5 px-4">Round 3</th>
+                  <th class="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="leaderboard-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Empty State Message -->
+          <div id="leaderboard-empty" class="hidden py-14 px-6 text-center space-y-3">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+            <h3 id="leaderboard-empty-title" class="text-base font-bold text-slate-800 dark:text-slate-200">
+              No solves recorded yet
+            </h3>
+            <p id="leaderboard-empty-desc" class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Complete a 3-round solving session or click "ADD PLAYER" to post the first record on the leaderboard!
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: TIMER GAMEPLAY SCREEN (3-ROUND CHALLENGE)                   -->
+    <!-- =================================================================== -->
+    <section id="view-timer" class="hidden view-animate space-y-6">
+
+      <!-- Top Bar: Round Progress & Session Controls -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:px-6">
+        <div class="flex items-center gap-3">
+          <span id="round-badge" class="px-3.5 py-1.5 rounded-xl text-sm font-extrabold bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
+            Round 1 of 3
+          </span>
+          <span id="timer-status-hint" class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+            Press <kbd class="px-1.5 py-0.5 text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded">SPACE</kbd> or click START
+          </span>
+        </div>
+
+        <!-- Round Progress Pills -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <div id="pill-round-1" class="px-3 py-1.5 rounded-xl text-xs font-mono font-semibold border border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-300">
+            R1: --:--.---
+          </div>
+          <div id="pill-round-2" class="px-3 py-1.5 rounded-xl text-xs font-mono font-semibold border border-slate-200 dark:border-slate-800 text-slate-400">
+            R2: --:--.---
+          </div>
+          <div id="pill-round-3" class="px-3 py-1.5 rounded-xl text-xs font-mono font-semibold border border-slate-200 dark:border-slate-800 text-slate-400">
+            R3: --:--.---
+          </div>
+
+          <button id="btn-reset-session" type="button" title="Reset entire 3-round session"
+            class="ml-1 px-3 py-1.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors cursor-pointer">
+            Reset Session
+          </button>
+        </div>
+      </div>
+
+      <!-- Scramble Card -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-5 sm:p-7 text-center shadow-sm relative overflow-hidden">
+        <div class="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-400 mb-3">
+          <svg id="scramble-icon" class="w-4 h-4 text-cube-yellow" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          <span>3x3 Scramble Sequence</span>
+        </div>
+
+        <div id="scramble-display" class="font-mono text-xl sm:text-2xl md:text-3xl font-bold tracking-wider text-slate-900 dark:text-white leading-relaxed select-all">
+          Generating scramble...
+        </div>
+      </div>
+
+      <!-- Main Stopwatch Display Area -->
+      <div id="timer-touch-area" class="rounded-3xl bg-white dark:bg-slate-900/95 border-2 border-slate-200 dark:border-slate-800 p-8 sm:p-14 flex flex-col items-center justify-center text-center shadow-xl transition-colors duration-150">
+        <!-- Timer State Label -->
+        <div id="timer-state-badge" class="mb-4 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+          READY
+        </div>
+
+        <!-- Large Digital Stopwatch (MM:SS.mmm) -->
+        <div id="timer-readout" class="font-mono font-extrabold text-5xl sm:text-7xl md:text-8xl lg:text-9xl tracking-tight tabular-nums-strict text-slate-900 dark:text-white transition-colors select-none my-2">
+          00:00.000
+        </div>
+
+        <!-- Last Completed Round Notification Banner -->
+        <div id="round-feedback-banner" class="h-8 flex items-center justify-center mt-2">
+          <span id="round-feedback-text" class="text-sm font-semibold text-emerald-500 opacity-0 transition-opacity duration-200">
+            Round 1 saved!
+          </span>
+        </div>
+
+        <!-- Interactive Control Buttons (Start / Stop / Reset Current) -->
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-4 w-full max-w-lg">
+          <button id="btn-timer-start" type="button"
+            class="flex-1 min-w-[130px] py-4 px-6 rounded-2xl text-base sm:text-lg font-extrabold text-white bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] shadow-lg shadow-emerald-600/25 transition-all cursor-pointer flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            START
+          </button>
+
+          <button id="btn-timer-stop" type="button" disabled
+            class="flex-1 min-w-[130px] py-4 px-6 rounded-2xl text-base sm:text-lg font-extrabold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:pointer-events-none active:scale-[0.98] shadow-lg shadow-rose-600/25 transition-all cursor-pointer flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+            STOP
+          </button>
+
+          <button id="btn-timer-reset" type="button"
+            class="py-4 px-5 rounded-2xl text-base font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-[0.98] border border-slate-200 dark:border-slate-700 transition-all cursor-pointer">
+            RESET
+          </button>
+        </div>
+
+        <p class="mt-6 text-xs text-slate-400 dark:text-slate-500">
+          Tip: Press <span class="font-bold text-slate-600 dark:text-slate-300">SPACEBAR</span> to start and immediately stop when finished solving.
+        </p>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: RESULTS PAGE & PLAYER REGISTRATION                          -->
+    <!-- =================================================================== -->
+    <section id="view-results" class="hidden view-animate max-w-3xl mx-auto space-y-6">
+      <div class="rounded-3xl bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 p-6 sm:p-10 shadow-xl relative overflow-hidden">
+        <!-- Rubik's Accent Top Strip -->
+        <div class="absolute top-0 inset-x-0 h-1.5 flex">
+          <div class="flex-1 bg-cube-green"></div>
+          <div class="flex-1 bg-cube-blue"></div>
+          <div class="flex-1 bg-cube-yellow"></div>
+          <div class="flex-1 bg-cube-orange"></div>
+          <div class="flex-1 bg-cube-red"></div>
+        </div>
+
+        <div class="text-center space-y-2">
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+            Session Complete • 3 of 3 Rounds
+          </span>
+          <h2 class="text-3xl sm:text-4xl font-black tracking-tight">
+            Session Results
+          </h2>
+          <p id="results-registered-player" class="hidden text-base font-bold text-blue-500">
+            <!-- Populated after name submission -->
+          </p>
+        </div>
+
+        <!-- Prominent Average Solving Time Card -->
+        <div class="mt-7 p-6 sm:p-8 rounded-2xl bg-gradient-to-br from-blue-600/10 via-indigo-500/10 to-emerald-500/10 border border-blue-500/25 text-center">
+          <div class="text-xs font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400 mb-1">
+            3-Round Average Time
+          </div>
+          <div id="res-average-time" class="font-mono text-4xl sm:text-6xl font-black tracking-tight tabular-nums-strict text-slate-900 dark:text-white">
+            00:00.000
+          </div>
+        </div>
+
+        <!-- Breakdown Grid: Round 1, Round 2, Round 3 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-6">
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 text-center">
+            <div class="text-xs font-bold uppercase text-slate-400">Round 1</div>
+            <div id="res-r1" class="font-mono text-xl font-bold mt-1 tabular-nums-strict">00:00.000</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 text-center">
+            <div class="text-xs font-bold uppercase text-slate-400">Round 2</div>
+            <div id="res-r2" class="font-mono text-xl font-bold mt-1 tabular-nums-strict">00:00.000</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 text-center">
+            <div class="text-xs font-bold uppercase text-slate-400">Round 3</div>
+            <div id="res-r3" class="font-mono text-xl font-bold mt-1 tabular-nums-strict">00:00.000</div>
+          </div>
+        </div>
+
+        <!-- Statistics Row: Total, Fastest, Slowest -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-3.5">
+          <div class="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800 text-center">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Solving Time</div>
+            <div id="res-total" class="font-mono text-base font-bold mt-1 tabular-nums-strict">00:00.000</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/20 text-center">
+            <div class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Fastest Round</div>
+            <div id="res-fastest" class="font-mono text-base font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums-strict">00:00.000</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 text-center">
+            <div class="text-xs font-semibold text-amber-600 dark:text-amber-400">Slowest Round</div>
+            <div id="res-slowest" class="font-mono text-base font-bold text-amber-600 dark:text-amber-400 mt-1 tabular-nums-strict">00:00.000</div>
+          </div>
+        </div>
+
+        <!-- Player Name Registration Form -->
+        <form id="form-register-result" class="mt-8 pt-7 border-t border-slate-200 dark:border-slate-800 space-y-4">
+          <div>
+            <label for="input-player-name" class="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">
+              Enter Your Name
+            </label>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input id="input-player-name" type="text" maxlength="32" placeholder="e.g., Feliks Zemdegs"
+                class="flex-1 px-4 py-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-base font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all" />
+              <button id="btn-submit-leaderboard" type="submit"
+                class="px-6 py-3.5 rounded-xl text-sm sm:text-base font-extrabold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98] shadow-md shadow-blue-600/20 transition-all cursor-pointer">
+                SUBMIT TO LEADERBOARD
+              </button>
+            </div>
+            <p id="register-error-msg" class="hidden text-xs font-semibold text-rose-500 mt-2">
+              Please enter your name before submitting.
+            </p>
+            <div id="register-success-msg" class="hidden mt-3 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-sm font-semibold flex items-center gap-2">
+              <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+              </svg>
+              <span>Result saved to the leaderboard! Rankings updated.</span>
+            </div>
+          </div>
+        </form>
+
+        <!-- Bottom Action Buttons: TRY AGAIN & HOME -->
+        <div class="mt-7 pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <button id="btn-results-home" type="button"
+            class="w-full sm:w-auto px-6 py-3.5 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer">
+            HOME
+          </button>
+
+          <button id="btn-try-again" type="button"
+            class="w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm font-extrabold text-white bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] shadow-md shadow-emerald-600/20 transition-all cursor-pointer flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            TRY AGAIN
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- FOOTER                                                                -->
+  <!-- ===================================================================== -->
+  <footer class="border-t border-slate-200/70 dark:border-slate-800/70 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+    <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span><strong>CubeTimer</strong> — Precision 3x3 Speedcubing Timer & Leaderboard</span>
+      <span>Press <kbd class="px-1.5 py-0.5 bg-slate-200/70 dark:bg-slate-800 rounded font-mono">SPACE</kbd> during solve mode to start/stop</span>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: ADD / EDIT PLAYER MODAL                                      -->
+  <!-- ===================================================================== -->
+  <div id="modal-player" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl view-animate">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <h3 id="modal-player-title" class="text-xl font-extrabold">Add Player Record</h3>
+        <button id="btn-close-player-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="form-player-modal" class="mt-5 space-y-4">
+        <input type="hidden" id="modal-record-id" />
+
+        <div>
+          <label for="modal-player-name" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Player Name
+          </label>
+          <input id="modal-player-name" type="text" maxlength="32" required placeholder="Enter player name"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Enter round times in seconds (e.g. <code class="font-mono text-blue-500">12.458</code>) or <code class="font-mono text-blue-500">mm:ss.ms</code> (e.g. <code class="font-mono text-blue-500">01:05.320</code>).
+        </p>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label for="modal-r1" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Round 1</label>
+            <input id="modal-r1" type="text" required placeholder="12.450"
+              class="w-full px-3 py-2.5 rounded-xl font-mono text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="modal-r2" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Round 2</label>
+            <input id="modal-r2" type="text" required placeholder="11.890"
+              class="w-full px-3 py-2.5 rounded-xl font-mono text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="modal-r3" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Round 3</label>
+            <input id="modal-r3" type="text" required placeholder="13.120"
+              class="w-full px-3 py-2.5 rounded-xl font-mono text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <!-- Auto-Calculated Average Preview -->
+        <div class="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Calculated Average</span>
+          <span id="modal-avg-preview" class="font-mono text-base font-extrabold text-blue-600 dark:text-blue-300">--:--.---</span>
+        </div>
+
+        <p id="modal-player-error" class="hidden text-xs font-semibold text-rose-500"></p>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button id="btn-cancel-player-modal" type="button"
+            class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit"
+            class="px-5 py-2.5 rounded-xl text-sm font-extrabold text-white bg-blue-600 hover:bg-blue-500 transition-colors cursor-pointer">
+            Save Record
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: CONFIRMATION DIALOG (DELETE / LEAVE SESSION)                 -->
+  <!-- ===================================================================== -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl view-animate text-center space-y-4">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+        </svg>
+      </div>
+      <h3 id="confirm-title" class="text-lg font-extrabold">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-slate-500 dark:text-slate-400">Are you sure you want to proceed?</p>
+      <div class="pt-2 flex items-center justify-center gap-3">
+        <button id="btn-confirm-cancel" type="button"
+          class="flex-1 py-2.5 px-4 rounded-xl text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer">
+          Cancel
+        </button>
+        <button id="btn-confirm-ok" type="button"
+          class="flex-1 py-2.5 px-4 rounded-xl text-sm font-extrabold bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: SETTINGS MODAL                                               -->
+  <!-- ===================================================================== -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl view-animate space-y-5">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="text-xl font-extrabold">Settings</h3>
+        <button id="btn-close-settings" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Dark / Light Theme Toggle -->
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-sm font-bold">Dark Theme</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">Switch between dark and light interface</div>
+        </div>
+        <button id="toggle-theme" type="button" role="switch" aria-checked="true"
+          class="w-12 h-7 rounded-full bg-blue-600 p-1 transition-colors flex items-center cursor-pointer">
+          <span id="toggle-theme-knob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></span>
+        </button>
+      </div>
+
+      <!-- Sound Effects Toggle -->
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-sm font-bold">Timer Sound Effects</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">Audio cues when starting and stopping solves</div>
+        </div>
+        <button id="toggle-sound" type="button" role="switch" aria-checked="true"
+          class="w-12 h-7 rounded-full bg-blue-600 p-1 transition-colors flex items-center cursor-pointer">
+          <span id="toggle-sound-knob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></span>
+        </button>
+      </div>
+
+      <!-- Keyboard Shortcuts Reference -->
+      <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-2 text-xs">
+        <div class="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Keyboard Shortcuts</div>
+        <div class="flex justify-between py-1">
+          <span>Start / Stop Timer</span>
+          <kbd class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono font-bold">SPACE</kbd>
+        </div>
+        <div class="flex justify-between py-1">
+          <span>Close Modals</span>
+          <kbd class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono font-bold">ESC</kbd>
+        </div>
+      </div>
+
+      <div class="pt-1 text-right">
+        <button id="btn-done-settings" type="button"
+          class="px-5 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: ABOUT CUBETIMER MODAL                                        -->
+  <!-- ===================================================================== -->
+  <div id="modal-about" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl view-animate space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="text-xl font-extrabold">About CubeTimer</h3>
+        <button id="btn-close-about" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="space-y-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p>
+          <strong>CubeTimer</strong> is a modern speedcubing timer platform designed for 3x3 Rubik's Cube practice and competitive 3-round challenges.
+        </p>
+        <ul class="space-y-2 list-disc pl-5">
+          <li><strong>3-Round Format:</strong> Every session generates three distinct 20-move WCA-style scrambles without redundant face turns.</li>
+          <li><strong>Millisecond Precision:</strong> Uses high-resolution browser monotonic clocks (<code class="font-mono text-xs">performance.now()</code>) for accurate timing.</li>
+          <li><strong>Average Calculation:</strong> Computes the exact arithmetic mean across all three rounds: <code class="font-mono text-xs">(R1 + R2 + R3) / 3</code>.</li>
+          <li><strong>Persistent Leaderboard:</strong> All records are saved automatically to your browser's <code class="font-mono text-xs">localStorage</code> with full Add, Edit, Search, and Delete support.</li>
+        </ul>
+      </div>
+      <div class="pt-2 text-right">
+        <button id="btn-ok-about" type="button"
+          class="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT ARCHITECTURE (STORAGE SERVICE, SCRAMBLER, TIMER, UI)       -->
+  <!-- ===================================================================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* ===================================================================
+       * 1. DATA REPOSITORY LAYER (localStorage with clean async-ready API)
+       * =================================================================== */
+      const STORAGE_KEY = 'cubetimer_leaderboard_v1';
+      const SETTINGS_KEY = 'cubetimer_settings_v1';
+
+      const LeaderboardRepository = {
+        _generateId() {
+          if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+            return crypto.randomUUID();
+          }
+          return 'rec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+        },
+
+        getAll() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            const list = raw ? JSON.parse(raw) : [];
+            if (!Array.isArray(list)) return [];
+            // Always sort by lowest average solving time (Rank 1 = lowest)
+            return list.sort((a, b) => a.average - b.average);
+          } catch (err) {
+            console.error('Failed to read leaderboard from storage:', err);
+            return [];
+          }
+        },
+
+        _saveAll(records) {
+          try {
+            const sorted = [...records].sort((a, b) => a.average - b.average);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(sorted));
+            return sorted;
+          } catch (err) {
+            console.error('Failed to save leaderboard to storage:', err);
+            return records;
+          }
+        },
+
+        add({ name, round1, round2, round3 }) {
+          const r1 = Math.round(Number(round1));
+          const r2 = Math.round(Number(round2));
+          const r3 = Math.round(Number(round3));
+          const average = (r1 + r2 + r3) / 3;
+
+          const newRecord = {
+            id: this._generateId(),
+            name: name.trim(),
+            round1: r1,
+            round2: r2,
+            round3: r3,
+            average: average,
+            createdAt: Date.now()
+          };
+
+          const all = this.getAll();
+          all.push(newRecord);
+          this._saveAll(all);
+          return newRecord;
+        },
+
+        update(id, { name, round1, round2, round3 }) {
+          const all = this.getAll();
+          const idx = all.findIndex(item => item.id === id);
+          if (idx === -1) return null;
+
+          const r1 = Math.round(Number(round1));
+          const r2 = Math.round(Number(round2));
+          const r3 = Math.round(Number(round3));
+          const average = (r1 + r2 + r3) / 3;
+
+          all[idx] = {
+            ...all[idx],
+            name: name.trim(),
+            round1: r1,
+            round2: r2,
+            round3: r3,
+            average: average,
+            updatedAt: Date.now()
+          };
+
+          this._saveAll(all);
+          return all[idx];
+        },
+
+        delete(id) {
+          const all = this.getAll();
+          const filtered = all.filter(item => item.id !== id);
+          this._saveAll(filtered);
+          return filtered;
+        }
+      };
+
+      /* ===================================================================
+       * 2. SETTINGS & SOUND SYNTHESIZER (Web Audio API)
+       * =================================================================== */
+      const SettingsManager = {
+        state: {
+          darkMode: true,
+          soundEnabled: true
+        },
+
+        load() {
+          try {
+            const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+            if (saved && typeof saved === 'object') {
+              this.state.darkMode = saved.darkMode !== undefined ? Boolean(saved.darkMode) : true;
+              this.state.soundEnabled = saved.soundEnabled !== undefined ? Boolean(saved.soundEnabled) : true;
+            }
+          } catch (_) {}
+          this.applyTheme();
+        },
+
+        save() {
+          try {
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.state));
+          } catch (_) {}
+        },
+
+        applyTheme() {
+          const html = document.documentElement;
+          if (this.state.darkMode) {
+            html.classList.add('dark');
+          } else {
+            html.classList.remove('dark');
+          }
+          // Sync toggle UI if rendered
+          const themeBtn = document.getElementById('toggle-theme');
+          const themeKnob = document.getElementById('toggle-theme-knob');
+          if (themeBtn && themeKnob) {
+            themeBtn.setAttribute('aria-checked', String(this.state.darkMode));
+            themeBtn.classList.toggle('bg-blue-600', this.state.darkMode);
+            themeBtn.classList.toggle('bg-slate-300', !this.state.darkMode);
+            themeKnob.classList.toggle('translate-x-5', this.state.darkMode);
+            themeKnob.classList.toggle('translate-x-0', !this.state.darkMode);
+          }
+
+          const soundBtn = document.getElementById('toggle-sound');
+          const soundKnob = document.getElementById('toggle-sound-knob');
+          if (soundBtn && soundKnob) {
+            soundBtn.setAttribute('aria-checked', String(this.state.soundEnabled));
+            soundBtn.classList.toggle('bg-blue-600', this.state.soundEnabled);
+            soundBtn.classList.toggle('bg-slate-300', !this.state.soundEnabled);
+            soundKnob.classList.toggle('translate-x-5', this.state.soundEnabled);
+            soundKnob.classList.toggle('translate-x-0', !this.state.soundEnabled);
+          }
+        }
+      };
+
+      const SoundFX = {
+        ctx: null,
+        playTone(freq, duration = 0.09, type = 'sine') {
+          if (!SettingsManager.state.soundEnabled) return;
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+          } catch (_) {}
+        },
+        playStart() {
+          this.playTone(660, 0.08, 'triangle');
+        },
+        playStop() {
+          this.playTone(880, 0.14, 'sine');
+        }
+      };
+
+      /* ===================================================================
+       * 3. 3x3 RUBIK'S CUBE SCRAMBLE GENERATOR
+       * =================================================================== */
+      const ScrambleGenerator = {
+        FACES: ['R', 'L', 'U', 'D', 'F', 'B'],
+        MODIFIERS: ['', "'", '2'],
+        AXIS: { R: 'X', L: 'X', U: 'Y', D: 'Y', F: 'Z', B: 'Z' },
+
+        generateSingle(length = 20) {
+          const moves = [];
+          let lastFace = null;
+          let secondLastFace = null;
+
+          while (moves.length < length) {
+            const face = this.FACES[Math.floor(Math.random() * this.FACES.length)];
+            // Rule 1: Never consecutive moves on the same face (e.g., R R')
+            if (face === lastFace) continue;
+            // Rule 2: Prevent redundant opposite-face sandwich (e.g., R L R)
+            if (
+              secondLastFace &&
+              this.AXIS[face] === this.AXIS[lastFace] &&
+              face === secondLastFace
+            ) {
+              continue;
+            }
+
+            const mod = this.MODIFIERS[Math.floor(Math.random() * this.MODIFIERS.length)];
+            moves.push(face + mod);
+            secondLastFace = lastFace;
+            lastFace = face;
+          }
+          return moves.join(' ');
+        },
+
+        generateSessionScrambles(count = 3) {
+          const set = new Set();
+          while (set.size < count) {
+            set.add(this.generateSingle(20));
+          }
+          return Array.from(set);
+        }
+      };
+
+      /* ===================================================================
+       * 4. TIME FORMATTING & PARSING HELPERS (Millisecond Precision)
+       * =================================================================== */
+      function formatTimeMs(ms) {
+        if (!Number.isFinite(ms) || ms < 0) return '00:00.000';
+        const totalMs = Math.round(ms);
+        const minutes = Math.floor(totalMs / 60000);
+        const seconds = Math.floor((totalMs % 60000) / 1000);
+        const millis = totalMs % 1000;
+
+        const mm = String(minutes).padStart(2, '0');
+        const ss = String(seconds).padStart(2, '0');
+        const mmm = String(millis).padStart(3, '0');
+        return `${mm}:${ss}.${mmm}`;
+      }
+
+      /**
+       * Parses user input in either "SS.mmm" (seconds, e.g. "12.458")
+       * or "MM:SS.mmm" (e.g. "01:12.458") into milliseconds.
+       * Returns null if invalid or <= 0.
+       */
+      function parseTimeInputToMs(raw) {
+        if (typeof raw !== 'string') return null;
+        const val = raw.trim();
+        if (!val) return null;
+
+        if (val.includes(':')) {
+          const parts = val.split(':');
+          if (parts.length !== 2) return null;
+          const mins = Number(parts[0]);
+          const secs = Number(parts[1]);
+          if (!Number.isFinite(mins) || !Number.isFinite(secs) || mins < 0 || secs < 0 || secs >= 60) {
+            return null;
+          }
+          const totalMs = Math.round((mins * 60 + secs) * 1000);
+          return totalMs > 0 ? totalMs : null;
+        } else {
+          const secs = Number(val);
+          if (!Number.isFinite(secs) || secs <= 0) return null;
+          return Math.round(secs * 1000);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      /* ===================================================================
+       * 5. APPLICATION STATE & SESSION CONTROLLER
+       * =================================================================== */
+      const AppState = {
+        currentView: 'home', // 'home' | 'timer' | 'results'
+        searchQuery: '',
+        session: {
+          active: false,
+          currentRound: 1, // 1, 2, or 3
+          scrambles: [],
+          times: [], // stores ms for completed rounds
+          submitted: false,
+          registeredName: ''
+        },
+        timer: {
+          running: false,
+          startTime: 0,
+          elapsedMs: 0,
+          rafId: null,
+          transitioningRound: false
+        },
+        confirmCallback: null
+      };
+
+      /* ===================================================================
+       * 6. DOM REFERENCES
+       * =================================================================== */
+      const DOM = {
+        views: {
+          home: document.getElementById('view-home'),
+          timer: document.getElementById('view-timer'),
+          results: document.getElementById('view-results')
+        },
+        // Header nav
+        navLogo: document.getElementById('nav-logo'),
+        navHome: document.getElementById('nav-home'),
+        navLeaderboard: document.getElementById('nav-leaderboard'),
+        navAbout: document.getElementById('nav-about'),
+        navSettings: document.getElementById('nav-settings'),
+
+        // Home
+        btnStartSolving: document.getElementById('btn-start-solving'),
+        inputSearchPlayer: document.getElementById('input-search-player'),
+        btnOpenAddPlayer: document.getElementById('btn-open-add-player'),
+        leaderboardTbody: document.getElementById('leaderboard-tbody'),
+        leaderboardEmpty: document.getElementById('leaderboard-empty'),
+        leaderboardEmptyTitle: document.getElementById('leaderboard-empty-title'),
+        leaderboardEmptyDesc: document.getElementById('leaderboard-empty-desc'),
+
+        // Timer
+        roundBadge: document.getElementById('round-badge'),
+        timerStatusHint: document.getElementById('timer-status-hint'),
+        pillR1: document.getElementById('pill-round-1'),
+        pillR2: document.getElementById('pill-round-2'),
+        pillR3: document.getElementById('pill-round-3'),
+        btnResetSession: document.getElementById('btn-reset-session'),
+        scrambleIcon: document.getElementById('scramble-icon'),
+        scrambleDisplay: document.getElementById('scramble-display'),
+        timerTouchArea: document.getElementById('timer-touch-area'),
+        timerStateBadge: document.getElementById('timer-state-badge'),
+        timerReadout: document.getElementById('timer-readout'),
+        roundFeedbackText: document.getElementById('round-feedback-text'),
+        btnTimerStart: document.getElementById('btn-timer-start'),
+        btnTimerStop: document.getElementById('btn-timer-stop'),
+        btnTimerReset: document.getElementById('btn-timer-reset'),
+
+        // Results
+        resultsRegisteredPlayer: document.getElementById('results-registered-player'),
+        resAverageTime: document.getElementById('res-average-time'),
+        resR1: document.getElementById('res-r1'),
+        resR2: document.getElementById('res-r2'),
+        resR3: document.getElementById('res-r3'),
+        resTotal: document.getElementById('res-total'),
+        resFastest: document.getElementById('res-fastest'),
+        resSlowest: document.getElementById('res-slowest'),
+        formRegisterResult: document.getElementById('form-register-result'),
+        inputPlayerName: document.getElementById('input-player-name'),
+        btnSubmitLeaderboard: document.getElementById('btn-submit-leaderboard'),
+        registerErrorMsg: document.getElementById('register-error-msg'),
+        registerSuccessMsg: document.getElementById('register-success-msg'),
+        btnResultsHome: document.getElementById('btn-results-home'),
+        btnTryAgain: document.getElementById('btn-try-again'),
+
+        // Modals
+        modalPlayer: document.getElementById('modal-player'),
+        modalPlayerTitle: document.getElementById('modal-player-title'),
+        formPlayerModal: document.getElementById('form-player-modal'),
+        modalRecordId: document.getElementById('modal-record-id'),
+        modalPlayerName: document.getElementById('modal-player-name'),
+        modalR1: document.getElementById('modal-r1'),
+        modalR2: document.getElementById('modal-r2'),
+        modalR3: document.getElementById('modal-r3'),
+        modalAvgPreview: document.getElementById('modal-avg-preview'),
+        modalPlayerError: document.getElementById('modal-player-error'),
+
+        modalConfirm: document.getElementById('modal-confirm'),
+        confirmTitle: document.getElementById('confirm-title'),
+        confirmMessage: document.getElementById('confirm-message'),
+        btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
+        btnConfirmOk: document.getElementById('btn-confirm-ok'),
+
+        modalSettings: document.getElementById('modal-settings'),
+        modalAbout: document.getElementById('modal-about')
+      };
+
+      /* ===================================================================
+       * 7. VIEW NAVIGATION & UNFINISHED SESSION GUARD
+       * =================================================================== */
+      function switchView(targetView) {
+        AppState.currentView = targetView;
+        Object.entries(DOM.views).forEach(([key, el]) => {
+          if (key === targetView) {
+            el.classList.remove('hidden');
+            // Retrigger subtle entrance animation
+            el.classList.remove('view-animate');
+            void el.offsetWidth;
+            el.classList.add('view-animate');
+          } else {
+            el.classList.add('hidden');
+          }
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function isSessionInProgress() {
+        return (
+          AppState.currentView === 'timer' &&
+          AppState.session.active &&
+          (AppState.timer.running || AppState.session.times.length > 0)
+        );
+      }
+
+      function requestSafeNavigation(actionCallback) {
+        if (isSessionInProgress()) {
+          if (AppState.timer.running) {
+            stopTimerLoopOnly();
+          }
+          openConfirmModal(
+            'Leave Unfinished Session?',
+            'You have an active 3-round session in progress. Leaving now will discard your current round times.',
+            () => {
+              resetSessionState();
+              actionCallback();
+            }
+          );
+        } else {
+          if (AppState.timer.running) stopTimerLoopOnly();
+          actionCallback();
+        }
+      }
+
+      /* ===================================================================
+       * 8. LEADERBOARD RENDERING & MANAGEMENT
+       * =================================================================== */
+      function renderLeaderboard() {
+        const allRecords = LeaderboardRepository.getAll();
+        const query = AppState.searchQuery.trim().toLowerCase();
+
+        // Assign global ranks first so searching preserves a player's true leaderboard rank
+        const rankedRecords = allRecords.map((rec, index) => ({
+          ...rec,
+          rank: index + 1
+        }));
+
+        const visibleRecords = query
+          ? rankedRecords.filter(r => r.name.toLowerCase().includes(query))
+          : rankedRecords;
+
+        DOM.leaderboardTbody.innerHTML = '';
+
+        if (visibleRecords.length === 0) {
+          DOM.leaderboardEmpty.classList.remove('hidden');
+          if (query && allRecords.length > 0) {
+            DOM.leaderboardEmptyTitle.textContent = 'No matching players found';
+            DOM.leaderboardEmptyDesc.textContent = `No leaderboard entries match "${AppState.searchQuery}". Try another search term.`;
+          } else {
+            DOM.leaderboardEmptyTitle.textContent = 'No solves recorded yet';
+            DOM.leaderboardEmptyDesc.textContent = 'Complete a 3-round solving session or click "ADD PLAYER" to post the first record!';
+          }
+          return;
+        }
+
+        DOM.leaderboardEmpty.classList.add('hidden');
+
+        visibleRecords.forEach(rec => {
+          const tr = document.createElement('tr');
+          const isTop3 = rec.rank <= 3;
+
+          // Subtle highlight row background for Top 3
+          let rowClasses = 'hover:bg-slate-50/90 dark:hover:bg-slate-800/50 transition-colors';
+          if (rec.rank === 1) {
+            rowClasses = 'bg-amber-500/[0.06] hover:bg-amber-500/[0.11] transition-colors';
+          } else if (rec.rank === 2) {
+            rowClasses = 'bg-slate-400/[0.06] hover:bg-slate-400/[0.11] transition-colors';
+          } else if (rec.rank === 3) {
+            rowClasses = 'bg-orange-600/[0.06] hover:bg-orange-600/[0.11] transition-colors';
+          }
+          tr.className = rowClasses;
+
+          // Rank Badge Styling
+          let rankBadge = `<span class="inline-flex items-center justify-center w-8 h-8 rounded-xl font-mono font-bold text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">#${rec.rank}</span>`;
+          if (rec.rank === 1) {
+            rankBadge = `<span class="inline-flex items-center justify-center w-8 h-8 rounded-xl font-mono font-black text-xs bg-amber-400/20 text-amber-500 border border-amber-400/40 shadow-sm">1</span>`;
+          } else if (rec.rank === 2) {
+            rankBadge = `<span class="inline-flex items-center justify-center w-8 h-8 rounded-xl font-mono font-black text-xs bg-slate-300/25 text-slate-500 dark:text-slate-300 border border-slate-400/40">2</span>`;
+          } else if (rec.rank === 3) {
+            rankBadge = `<span class="inline-flex items-center justify-center w-8 h-8 rounded-xl font-mono font-black text-xs bg-orange-500/20 text-orange-500 border border-orange-500/40">3</span>`;
+          }
+
+          tr.innerHTML = `
+            <td class="py-3.5 px-4 whitespace-nowrap">${rankBadge}</td>
+            <td class="py-3.5 px-4 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span>${escapeHtml(rec.name)}</span>
+                ${rec.rank === 1 ? '<span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-full bg-amber-400/20 text-amber-500">Record</span>' : ''}
+              </div>
+            </td>
+            <td class="py-3.5 px-4 font-mono font-extrabold text-blue-600 dark:text-blue-400 whitespace-nowrap tabular-nums-strict">
+              ${formatTimeMs(rec.average)}
+            </td>
+            <td class="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums-strict">
+              ${formatTimeMs(rec.round1)}
+            </td>
+            <td class="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums-strict">
+              ${formatTimeMs(rec.round2)}
+            </td>
+            <td class="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums-strict">
+              ${formatTimeMs(rec.round3)}
+            </td>
+            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" data-action="edit" data-id="${escapeHtml(rec.id)}"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 transition-colors cursor-pointer">
+                  Edit
+                </button>
+                <button type="button" data-action="delete" data-id="${escapeHtml(rec.id)}"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 transition-colors cursor-pointer">
+                  Delete
+                </button>
+              </div>
+            </td>
+          `;
+
+          DOM.leaderboardTbody.appendChild(tr);
+        });
+      }
+
+      /* ===================================================================
+       * 9. THREE-ROUND GAMEPLAY & STOPWATCH ENGINE
+       * =================================================================== */
+      function resetSessionState() {
+        stopTimerLoopOnly();
+        AppState.session = {
+          active: false,
+          currentRound: 1,
+          scrambles: [],
+          times: [],
+          submitted: false,
+          registeredName: ''
+        };
+        AppState.timer = {
+          running: false,
+          startTime: 0,
+          elapsedMs: 0,
+          rafId: null,
+          transitioningRound: false
+        };
+      }
+
+      function startNewThreeRoundSession() {
+        resetSessionState();
+        AppState.session.active = true;
+        AppState.session.currentRound = 1;
+        AppState.session.scrambles = ScrambleGenerator.generateSessionScrambles(3);
+
+        switchView('timer');
+        updateTimerUIForCurrentRound(true);
+      }
+
+      function updateTimerUIForCurrentRound(animateScramble = false) {
+        const round = AppState.session.currentRound;
+        const times = AppState.session.times;
+
+        DOM.roundBadge.textContent = `Round ${round} of 3`;
+        DOM.timerReadout.textContent = '00:00.000';
+        DOM.timerStateBadge.textContent = 'READY';
+        DOM.timerStateBadge.className = 'mb-4 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400';
+        DOM.timerReadout.classList.remove('text-emerald-500', 'text-blue-500');
+        DOM.timerTouchArea.classList.remove('border-emerald-500/60', 'dark:border-emerald-500/60');
+
+        DOM.btnTimerStart.disabled = false;
+        DOM.btnTimerStop.disabled = true;
+        DOM.btnTimerReset.disabled = false;
+
+        // Update round pills
+        const pills = [DOM.pillR1, DOM.pillR2, DOM.pillR3];
+        pills.forEach((pill, idx) => {
+          const rNum = idx + 1;
+          if (times[idx] !== undefined) {
+            pill.textContent = `R${rNum}: ${formatTimeMs(times[idx])}`;
+            pill.className = 'px-3 py-1.5 rounded-xl text-xs font-mono font-bold border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+          } else if (rNum === round) {
+            pill.textContent = `R${rNum}: Active`;
+            pill.className = 'px-3 py-1.5 rounded-xl text-xs font-mono font-bold border border-blue-500 bg-blue-500/15 text-blue-600 dark:text-blue-300';
+          } else {
+            pill.textContent = `R${rNum}: --:--.---`;
+            pill.className = 'px-3 py-1.5 rounded-xl text-xs font-mono font-semibold border border-slate-200 dark:border-slate-800 text-slate-400';
+          }
+        });
+
+        // Display Scramble with subtle spin animation
+        if (animateScramble) {
+          DOM.scrambleIcon.classList.remove('scramble-spin');
+          void DOM.scrambleIcon.offsetWidth;
+          DOM.scrambleIcon.classList.add('scramble-spin');
+        }
+        DOM.scrambleDisplay.textContent = AppState.session.scrambles[round - 1] || '';
+      }
+
+      function stopTimerLoopOnly() {
+        if (AppState.timer.rafId !== null) {
+          cancelAnimationFrame(AppState.timer.rafId);
+          AppState.timer.rafId = null;
+        }
+        AppState.timer.running = false;
+      }
+
+      function startTimer() {
+        if (
+          AppState.currentView !== 'timer' ||
+          !AppState.session.active ||
+          AppState.timer.running ||
+          AppState.timer.transitioningRound
+        ) {
+          return;
+        }
+
+        // Hide any previous round feedback banner
+        DOM.roundFeedbackText.classList.add('opacity-0');
+
+        AppState.timer.running = true;
+        AppState.timer.startTime = performance.now();
+        AppState.timer.elapsedMs = 0;
+
+        SoundFX.playStart();
+
+        // UI Running State
+        DOM.timerStateBadge.textContent = 'SOLVING...';
+        DOM.timerStateBadge.className = 'mb-4 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-emerald-500/15 text-emerald-500 animate-pulse';
+        DOM.timerReadout.classList.add('text-emerald-500');
+        DOM.timerTouchArea.classList.add('border-emerald-500/60', 'dark:border-emerald-500/60');
+
+        DOM.btnTimerStart.disabled = true;
+        DOM.btnTimerStop.disabled = false;
+        DOM.btnTimerReset.disabled = true;
+
+        const tick = (now) => {
+          if (!AppState.timer.running) return;
+          AppState.timer.elapsedMs = now - AppState.timer.startTime;
+          DOM.timerReadout.textContent = formatTimeMs(AppState.timer.elapsedMs);
+          AppState.timer.rafId = requestAnimationFrame(tick);
+        };
+
+        AppState.timer.rafId = requestAnimationFrame(tick);
+      }
+
+      function stopTimer() {
+        if (!AppState.timer.running) return;
+
+        const finalMs = Math.max(1, Math.round(performance.now() - AppState.timer.startTime));
+        stopTimerLoopOnly();
+        AppState.timer.elapsedMs = finalMs;
+
+        SoundFX.playStop();
+
+        // Update UI to stopped state
+        DOM.timerReadout.textContent = formatTimeMs(finalMs);
+        DOM.timerReadout.classList.remove('text-emerald-500');
+        DOM.timerReadout.classList.add('text-blue-500');
+        DOM.timerTouchArea.classList.remove('border-emerald-500/60', 'dark:border-emerald-500/60');
+        DOM.timerStateBadge.textContent = 'ROUND RECORDED';
+        DOM.timerStateBadge.className = 'mb-4 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-blue-500/15 text-blue-500';
+
+        DOM.btnTimerStop.disabled = true;
+
+        // Save current round time
+        const completedRound = AppState.session.currentRound;
+        AppState.session.times.push(finalMs);
+
+        // Update pill immediately
+        const pillMap = [DOM.pillR1, DOM.pillR2, DOM.pillR3];
+        const currentPill = pillMap[completedRound - 1];
+        if (currentPill) {
+          currentPill.textContent = `R${completedRound}: ${formatTimeMs(finalMs)}`;
+          currentPill.className = 'px-3 py-1.5 rounded-xl text-xs font-mono font-bold border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+        }
+
+        // Show feedback message
+        DOM.roundFeedbackText.textContent = `Round ${completedRound} completed: ${formatTimeMs(finalMs)}`;
+        DOM.roundFeedbackText.classList.remove('opacity-0');
+
+        AppState.timer.transitioningRound = true;
+
+        if (completedRound < 3) {
+          // Advance to next round after a brief readable pause
+          setTimeout(() => {
+            if (!AppState.session.active) return;
+            AppState.session.currentRound = completedRound + 1;
+            AppState.timer.transitioningRound = false;
+            updateTimerUIForCurrentRound(true);
+          }, 950);
+        } else {
+          // Completed Round 3 -> Proceed automatically to Results Page
+          setTimeout(() => {
+            if (!AppState.session.active) return;
+            AppState.timer.transitioningRound = false;
+            AppState.session.active = false;
+            showResultsPage();
+          }, 950);
+        }
+      }
+
+      function resetCurrentRoundTimer() {
+        if (AppState.timer.running || AppState.timer.transitioningRound) return;
+        AppState.timer.elapsedMs = 0;
+        DOM.timerReadout.textContent = '00:00.000';
+        DOM.timerReadout.classList.remove('text-emerald-500', 'text-blue-500');
+        DOM.timerStateBadge.textContent = 'READY';
+        DOM.timerStateBadge.className = 'mb-4 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400';
+        DOM.roundFeedbackText.classList.add('opacity-0');
+      }
+
+      /* ===================================================================
+       * 10. RESULTS PAGE & PLAYER SUBMISSION
+       * =================================================================== */
+      function showResultsPage() {
+        const [r1, r2, r3] = AppState.session.times;
+        const total = r1 + r2 + r3;
+        const average = total / 3;
+        const fastest = Math.min(r1, r2, r3);
+        const slowest = Math.max(r1, r2, r3);
+
+        DOM.resR1.textContent = formatTimeMs(r1);
+        DOM.resR2.textContent = formatTimeMs(r2);
+        DOM.resR3.textContent = formatTimeMs(r3);
+        DOM.resTotal.textContent = formatTimeMs(total);
+        DOM.resAverageTime.textContent = formatTimeMs(average);
+        DOM.resFastest.textContent = formatTimeMs(fastest);
+        DOM.resSlowest.textContent = formatTimeMs(slowest);
+
+        // Reset registration form state
+        DOM.inputPlayerName.value = '';
+        DOM.inputPlayerName.disabled = false;
+        DOM.btnSubmitLeaderboard.disabled = false;
+        DOM.btnSubmitLeaderboard.textContent = 'SUBMIT TO LEADERBOARD';
+        DOM.registerErrorMsg.classList.add('hidden');
+        DOM.registerSuccessMsg.classList.add('hidden');
+        DOM.resultsRegisteredPlayer.classList.add('hidden');
+
+        switchView('results');
+      }
+
+      function handleRegisterSubmit(e) {
+        e.preventDefault();
+        if (AppState.session.submitted) return;
+
+        const name = DOM.inputPlayerName.value.trim();
+        if (!name) {
+          DOM.registerErrorMsg.classList.remove('hidden');
+          DOM.inputPlayerName.focus();
+          return;
+        }
+
+        DOM.registerErrorMsg.classList.add('hidden');
+
+        const [round1, round2, round3] = AppState.session.times;
+        LeaderboardRepository.add({ name, round1, round2, round3 });
+
+        AppState.session.submitted = true;
+        AppState.session.registeredName = name;
+
+        // Lock submission controls to prevent duplicate submissions
+        DOM.inputPlayerName.disabled = true;
+        DOM.btnSubmitLeaderboard.disabled = true;
+        DOM.btnSubmitLeaderboard.textContent = 'SUBMITTED';
+        DOM.registerSuccessMsg.classList.remove('hidden');
+
+        DOM.resultsRegisteredPlayer.textContent = `Player: ${name}`;
+        DOM.resultsRegisteredPlayer.classList.remove('hidden');
+
+        renderLeaderboard();
+      }
+
+      /* ===================================================================
+       * 11. MODALS (ADD/EDIT PLAYER, CONFIRMATION, SETTINGS, ABOUT)
+       * =================================================================== */
+      function openPlayerModal(mode = 'add', record = null) {
+        DOM.modalPlayerError.classList.add('hidden');
+        if (mode === 'edit' && record) {
+          DOM.modalPlayerTitle.textContent = 'Edit Player Record';
+          DOM.modalRecordId.value = record.id;
+          DOM.modalPlayerName.value = record.name;
+          DOM.modalR1.value = (record.round1 / 1000).toFixed(3);
+          DOM.modalR2.value = (record.round2 / 1000).toFixed(3);
+          DOM.modalR3.value = (record.round3 / 1000).toFixed(3);
+        } else {
+          DOM.modalPlayerTitle.textContent = 'Add Player Record';
+          DOM.modalRecordId.value = '';
+          DOM.modalPlayerName.value = '';
+          DOM.modalR1.value = '';
+          DOM.modalR2.value = '';
+          DOM.modalR3.value = '';
+        }
+        updateModalAveragePreview();
+        DOM.modalPlayer.classList.remove('hidden');
+        setTimeout(() => DOM.modalPlayerName.focus(), 40);
+      }
+
+      function closePlayerModal() {
+        DOM.modalPlayer.classList.add('hidden');
+      }
+
+      function updateModalAveragePreview() {
+        const ms1 = parseTimeInputToMs(DOM.modalR1.value);
+        const ms2 = parseTimeInputToMs(DOM.modalR2.value);
+        const ms3 = parseTimeInputToMs(DOM.modalR3.value);
+
+        if (ms1 !== null && ms2 !== null && ms3 !== null) {
+          const avg = (ms1 + ms2 + ms3) / 3;
+          DOM.modalAvgPreview.textContent = formatTimeMs(avg);
+        } else {
+          DOM.modalAvgPreview.textContent = '--:--.---';
+        }
+      }
+
+      function handlePlayerModalSubmit(e) {
+        e.preventDefault();
+        const name = DOM.modalPlayerName.value.trim();
+        const ms1 = parseTimeInputToMs(DOM.modalR1.value);
+        const ms2 = parseTimeInputToMs(DOM.modalR2.value);
+        const ms3 = parseTimeInputToMs(DOM.modalR3.value);
+
+        if (!name) {
+          DOM.modalPlayerError.textContent = 'Player name cannot be empty.';
+          DOM.modalPlayerError.classList.remove('hidden');
+          return;
+        }
+        if (ms1 === null || ms2 === null || ms3 === null) {
+          DOM.modalPlayerError.textContent = 'Please enter valid positive times for all three rounds (e.g., 12.450 or 01:05.200).';
+          DOM.modalPlayerError.classList.remove('hidden');
+          return;
+        }
+
+        const recordId = DOM.modalRecordId.value;
+        if (recordId) {
+          LeaderboardRepository.update(recordId, {
+            name,
+            round1: ms1,
+            round2: ms2,
+            round3: ms3
+          });
+        } else {
+          LeaderboardRepository.add({
+            name,
+            round1: ms1,
+            round2: ms2,
+            round3: ms3
+          });
+        }
+
+        closePlayerModal();
+        renderLeaderboard();
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        DOM.confirmTitle.textContent = title;
+        DOM.confirmMessage.textContent = message;
+        AppState.confirmCallback = onConfirm;
+        DOM.modalConfirm.classList.remove('hidden');
+      }
+
+      function closeConfirmModal() {
+        DOM.modalConfirm.classList.add('hidden');
+        AppState.confirmCallback = null;
+      }
+
+      function anyModalOpen() {
+        return (
+          !DOM.modalPlayer.classList.contains('hidden') ||
+          !DOM.modalConfirm.classList.contains('hidden') ||
+          !DOM.modalSettings.classList.contains('hidden') ||
+          !DOM.modalAbout.classList.contains('hidden')
+        );
+      }
+
+      /* ===================================================================
+       * 12. EVENT LISTENERS & KEYBOARD SHORTCUTS
+       * =================================================================== */
+      function bindEvents() {
+        // Header Navigation
+        DOM.navLogo.addEventListener('click', () => {
+          requestSafeNavigation(() => {
+            renderLeaderboard();
+            switchView('home');
+          });
+        });
+
+        DOM.navHome.addEventListener('click', () => {
+          requestSafeNavigation(() => {
+            renderLeaderboard();
+            switchView('home');
+          });
+        });
+
+        DOM.navLeaderboard.addEventListener('click', () => {
+          requestSafeNavigation(() => {
+            renderLeaderboard();
+            switchView('home');
+            setTimeout(() => {
+              document.getElementById('leaderboard-section')?.scrollIntoView({ behavior: 'smooth' });
+            }, 60);
+          });
+        });
+
+        DOM.navAbout.addEventListener('click', () => {
+          DOM.modalAbout.classList.remove('hidden');
+        });
+
+        DOM.navSettings.addEventListener('click', () => {
+          SettingsManager.applyTheme();
+          DOM.modalSettings.classList.remove('hidden');
+        });
+
+        // Start Solving CTA
+        DOM.btnStartSolving.addEventListener('click', () => {
+          startNewThreeRoundSession();
+        });
+
+        // Leaderboard Search & Add Player
+        DOM.inputSearchPlayer.addEventListener('input', (e) => {
+          AppState.searchQuery = e.target.value;
+          renderLeaderboard();
+        });
+
+        DOM.btnOpenAddPlayer.addEventListener('click', () => {
+          openPlayerModal('add');
+        });
+
+        // Leaderboard Table Delegated Edit & Delete Actions
+        DOM.leaderboardTbody.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const id = btn.dataset.id;
+          const record = LeaderboardRepository.getAll().find(r => r.id === id);
+          if (!record) return;
+
+          if (action === 'edit') {
+            openPlayerModal('edit', record);
+          } else if (action === 'delete') {
+            openConfirmModal(
+              'Delete Leaderboard Record?',
+              `Are you sure you want to permanently delete "${record.name}" (${formatTimeMs(record.average)})?`,
+              () => {
+                LeaderboardRepository.delete(id);
+                renderLeaderboard();
+              }
+            );
+          }
+        });
+
+        // Timer Controls
+        DOM.btnTimerStart.addEventListener('click', (e) => {
+          e.currentTarget.blur();
+          startTimer();
+        });
+
+        DOM.btnTimerStop.addEventListener('click', (e) => {
+          e.currentTarget.blur();
+          stopTimer();
+        });
+
+        DOM.btnTimerReset.addEventListener('click', (e) => {
+          e.currentTarget.blur();
+          resetCurrentRoundTimer();
+        });
+
+        DOM.btnResetSession.addEventListener('click', (e) => {
+          e.currentTarget.blur();
+          if (AppState.timer.running) stopTimerLoopOnly();
+          openConfirmModal(
+            'Reset 3-Round Session?',
+            'Restart from Round 1 with three brand new scrambles?',
+            () => {
+              startNewThreeRoundSession();
+            }
+          );
+        });
+
+        // Results Page Actions
+        DOM.formRegisterResult.addEventListener('submit', handleRegisterSubmit);
+
+        DOM.btnTryAgain.addEventListener('click', () => {
+          startNewThreeRoundSession();
+        });
+
+        DOM.btnResultsHome.addEventListener('click', () => {
+          resetSessionState();
+          renderLeaderboard();
+          switchView('home');
+        });
+
+        // Add/Edit Player Modal Events
+        [DOM.modalR1, DOM.modalR2, DOM.modalR3].forEach(inp => {
+          inp.addEventListener('input', updateModalAveragePreview);
+        });
+        DOM.formPlayerModal.addEventListener('submit', handlePlayerModalSubmit);
+        document.getElementById('btn-close-player-modal').addEventListener('click', closePlayerModal);
+        document.getElementById('btn-cancel-player-modal').addEventListener('click', closePlayerModal);
+
+        // Confirmation Modal Events
+        DOM.btnConfirmCancel.addEventListener('click', closeConfirmModal);
+        DOM.btnConfirmOk.addEventListener('click', () => {
+          const cb = AppState.confirmCallback;
+          closeConfirmModal();
+          if (typeof cb === 'function') cb();
+        });
+
+        // Settings Modal Events
+        document.getElementById('toggle-theme').addEventListener('click', () => {
+          SettingsManager.state.darkMode = !SettingsManager.state.darkMode;
+          SettingsManager.applyTheme();
+          SettingsManager.save();
+        });
+        document.getElementById('toggle-sound').addEventListener('click', () => {
+          SettingsManager.state.soundEnabled = !SettingsManager.state.soundEnabled;
+          SettingsManager.applyTheme();
+          SettingsManager.save();
+          if (SettingsManager.state.soundEnabled) SoundFX.playStart();
+        });
+        document.getElementById('btn-close-settings').addEventListener('click', () => DOM.modalSettings.classList.add('hidden'));
+        document.getElementById('btn-done-settings').addEventListener('click', () => DOM.modalSettings.classList.add('hidden'));
+
+        // About Modal Events
+        document.getElementById('btn-close-about').addEventListener('click', () => DOM.modalAbout.classList.add('hidden'));
+        document.getElementById('btn-ok-about').addEventListener('click', () => DOM.modalAbout.classList.add('hidden'));
+
+        // Global Keyboard Handler (SPACEBAR for Timer, ESC for Modals)
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closePlayerModal();
+            closeConfirmModal();
+            DOM.modalSettings.classList.add('hidden');
+            DOM.modalAbout.classList.add('hidden');
+            return;
+          }
+
+          if (e.code === 'Space') {
+            const tag = document.activeElement?.tagName;
+            // Ignore spacebar when typing in inputs or interacting with modals
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || anyModalOpen()) {
+              return;
+            }
+
+            if (AppState.currentView === 'timer') {
+              // Prevent page scroll or accidental button re-click
+              e.preventDefault();
+              if (e.repeat) return;
+
+              if (AppState.timer.running) {
+                stopTimer();
+              } else if (!AppState.timer.transitioningRound) {
+                startTimer();
+              }
+            }
+          }
+        });
+      }
+
+      /* ===================================================================
+       * 13. INITIALIZATION
+       * =================================================================== */
+      function init() {
+        SettingsManager.load();
+        bindEvents();
+        renderLeaderboard();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
